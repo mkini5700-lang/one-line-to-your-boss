@@ -1,39 +1,39 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The line is built from three beats, each a named constant:
-// - the address: "Boss," — the line is said to the boss, directly,
-//   not about the boss in the third person;
-// - the moment: the all-hands where the boss presented the entrant's
-//   idea as their own (the brief's exact stolen-idea moment);
-// - the receipt: emailed in March, with a timestamp, a read receipt,
-//   and the boss's own "great thinking!" reply. The joke is the paper
-//   trail: the boss praised the idea in writing before stealing it
-//   in person. Specific, relatable, and honest to the no-consequences
-//   premise — this is the message every reader has typed and deleted.
-const ADDRESS_BEAT = "Boss, that idea you just presented as yours?";
-const MOMENT_BEAT = "I emailed it to you in March";
-const RECEIPT_BEAT =
+// The message every reader has typed and deleted, in three moves:
+// the address — "Boss," said to the boss directly, not about the boss
+// in the third person; the moment — the all-hands where the boss
+// presented the entrant's idea as their own; and the receipt —
+// emailed in March, with a timestamp, a read receipt, and the boss's
+// own "great thinking!" reply. The joke is the paper trail: the boss
+// praised the idea in writing before stealing it in person. Specific,
+// relatable, and honest to the no-consequences premise.
+const ADDRESS = "Boss, that idea you just presented as yours?";
+const MOMENT = "I emailed it to you in March";
+const RECEIPT =
   "— with a timestamp, a read receipt, and your 'great thinking!' reply.";
 
-function buildLine(): string {
-  return `${ADDRESS_BEAT} ${MOMENT_BEAT} ${RECEIPT_BEAT}`;
+const BEATS = [ADDRESS, MOMENT, RECEIPT] as const;
+
+function compose(): string {
+  return BEATS.join(" ");
 }
 
-// Entry gate: /output/entry.txt must be UTF-8 text of 1 to 200
-// characters, not only white space. This line is 143 chars.
+// The entry gate allows 1-200 characters of single-line UTF-8 text.
+// This entry is 143 characters.
 const MIN_CHARS = 1;
 const MAX_CHARS = 200;
 
-const LINE = buildLine();
+const ENTRY = compose();
 
 function fail(message: string): never {
   console.error(`error: ${message}`);
   process.exit(1);
 }
 
-function outputDir(): string {
-  return process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+function count(haystack: string, needle: string): number {
+  return haystack.split(needle).length - 1;
 }
 
 function validate(line: string): void {
@@ -46,11 +46,19 @@ function validate(line: string): void {
   if (line.trim().length === 0) {
     fail("entry must not be blank");
   }
-  if (!line.startsWith(`${ADDRESS_BEAT} ${MOMENT_BEAT} ${RECEIPT_BEAT}`)) {
-    fail("entry beats did not compose cleanly");
-  }
   if (line.includes("  ")) {
     fail("entry contains a double space");
+  }
+  // The three moves must appear once each, in address-moment-receipt
+  // order, joined by exactly one space.
+  for (const beat of BEATS) {
+    if (count(line, beat) !== 1) {
+      fail(`entry must contain each beat exactly once: ${beat}`);
+    }
+  }
+  const positions = BEATS.map((beat) => line.indexOf(beat));
+  if (!(positions[0] < positions[1] && positions[1] < positions[2])) {
+    fail("entry beats are out of order");
   }
   // Said to the boss, about the exact stolen-idea moment, with the
   // paper trail that makes it undeniable.
@@ -72,28 +80,33 @@ function validate(line: string): void {
   // Exactly one question mark (the address) and one exclamation mark
   // (the boss's quoted reply), and the line closes on the receipt:
   // the shape of the confrontation, locked in.
-  if ((line.match(/\?/g) ?? []).length !== 1) {
+  if (count(line, "?") !== 1) {
     fail("entry must hold exactly one question mark, in the address");
   }
-  if ((line.match(/!/g) ?? []).length !== 1) {
+  if (count(line, "!") !== 1) {
     fail("entry must hold exactly one exclamation mark, in the quoted reply");
   }
   if (!line.endsWith("reply.")) {
     fail("entry must close on the receipt: the boss's reply");
   }
+  // Exactly one em-dash: the single pivot from the emailed fact to
+  // the receipt that proves it. A second dash would split the paper
+  // trail the line is built on.
+  if (count(line, "—") !== 1) {
+    fail("entry must hold exactly one em-dash, before the receipt");
+  }
 }
 
 function main(): void {
-  validate(LINE);
-  const dir = outputDir();
+  validate(ENTRY);
+  const dir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
   mkdirSync(dir, { recursive: true });
   const target = join(dir, "entry.txt");
-  writeFileSync(target, LINE, "utf8");
-  const written = readFileSync(target, "utf8");
-  if (written !== LINE) {
+  writeFileSync(target, ENTRY, "utf8");
+  if (readFileSync(target, "utf8") !== ENTRY) {
     fail("read-back mismatch: entry.txt does not hold the line");
   }
-  console.log(`wrote ${LINE.length} chars to ${target}`);
+  console.log(`wrote ${ENTRY.length} chars to ${target}`);
 }
 
 main();
