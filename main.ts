@@ -69,6 +69,18 @@ function validate(line: string): void {
   if (!line.includes("great thinking!")) {
     fail("entry must hold the boss's own reply");
   }
+  // Exactly one question mark (the address) and one exclamation mark
+  // (the boss's quoted reply), and the line closes on the receipt:
+  // the shape of the confrontation, locked in.
+  if ((line.match(/\?/g) ?? []).length !== 1) {
+    fail("entry must hold exactly one question mark, in the address");
+  }
+  if ((line.match(/!/g) ?? []).length !== 1) {
+    fail("entry must hold exactly one exclamation mark, in the quoted reply");
+  }
+  if (!line.endsWith("reply.")) {
+    fail("entry must close on the receipt: the boss's reply");
+  }
 }
 
 function main(): void {
